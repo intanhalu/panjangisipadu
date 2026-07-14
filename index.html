@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panjang & Jisim bersama Chacha</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@600;700;800&display=swap');
+
+  :root{
+    --sky: #8ED1E4;
+    --sky-2: #B8E6F0;
+    --grass: #6FBF73;
+    --grass-2: #5AA85E;
+    --sun: #FFC93C;
+    --sun-2: #FFB100;
+    --coral: #FF7B54;
+    --berry: #B85C9E;
+    --ink: #2E3A46;
+    --cream: #FFF8E8;
+    --white: #FFFFFF;
+  }
+
+  *{ box-sizing: border-box; }
+  html,body{ margin:0; padding:0; height:100%; }
+  body{
+    font-family:'Nunito', sans-serif;
+    color: var(--ink);
+    overflow: hidden;
+    background: linear-gradient(180deg, var(--sky) 0%, var(--sky-2) 55%, var(--grass) 56%, var(--grass-2) 100%);
+  }
+
+  #app{
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    min-height: 560px;
+    overflow: hidden;
+  }
+
+  .cloud{
+    position:absolute;
+    background: rgba(255,255,255,0.85);
+    border-radius: 100px;
+    filter: blur(0.3px);
+  }
+
+  h1,h2,h3, .display{
+    font-family:'Baloo 2', sans-serif;
+    margin: 0;
+  }
+
+  button{ font-family: inherit; cursor:pointer; border:none; }
+  button:focus-visible, .clickable:focus-visible{
+    outline: 4px solid #2E3A46;
+    outline-offset: 3px;
+  }
+
+  /* ---------- HOME SCREEN ---------- */
+  .home-wrap{
+    position:relative;
+    width:100%; height:100%;
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+    padding: 22px 18px 10px;
+  }
+
+  .title-badge{
+    background: var(--white);
+    border-radius: 28px;
+    padding: 10px 34px;
+    box-shadow: 0 8px 0 rgba(46,58,70,0.12);
+    text-align:center;
+    transform: rotate(-2deg);
+  }
+  .title-badge h1{
+    font-size: clamp(28px, 5.5vw, 44px);
+    color: var(--coral);
+    letter-spacing: 0.5px;
+  }
+  .title-badge h1 .amp{ color: var(--berry); }
+  .title-badge p{
+    margin: 2px 0 0;
+    font-weight: 800;
+    color: var(--ink);
+    font-size: clamp(13px, 2.4vw, 16px);
+  }
+
+  .mascot-home{
+    margin-top: 6px;
+    animation: bob 3.2s ease-in-out infinite;
+  }
+
+  @keyframes bob{
+    0%,100%{ transform: translateY(0) rotate(-1deg); }
+    50%{ transform: translateY(-10px) rotate(1deg); }
+  }
+
+  .cards-row{
+    display:flex;
+    gap: 22px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+    justify-content:center;
+    max-width: 900px;
+  }
+
+  .mode-card{
+    width: 220px;
+    background: var(--cream);
+    border-radius: 24px;
+    padding: 18px 16px 20px;
+    text-align:center;
+    box-shadow: 0 10px 0 rgba(46,58,70,0.15);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    position: relative;
+  }
+  .mode-card:hover{ transform: translateY(-6px); }
+  .mode-card:active{ transform: translateY(2px); box-shadow: 0 4px 0 rgba(46,58,70,0.15); }
+
+  .mode-card .icon-badge{
+    width: 84px; height:84px;
+    margin: 0 auto 10px;
+    border-radius: 50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size: 44px;
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,0.08);
+  }
+  .mode-card.panjang .icon-badge{ background: #FFE1A8; }
+  .mode-card.jisim .icon-badge{ background: #E3C9F0; }
+  .mode-card.campur .icon-badge{ background: #C9EBD0; }
+
+  .mode-card h3{ font-size: 22px; color: var(--ink); }
+  .mode-card p{ font-size: 13.5px; font-weight:700; color: #5a6570; margin: 4px 0 14px; }
+
+  .go-btn{
+    background: var(--coral);
+    color: var(--white);
+    font-family:'Baloo 2', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    padding: 10px 22px;
+    border-radius: 999px;
+    box-shadow: 0 5px 0 #d75a34;
+  }
+  .go-btn:active{ box-shadow: 0 2px 0 #d75a34; transform: translateY(3px); }
+  .mode-card.jisim .go-btn{ background: var(--berry); box-shadow: 0 5px 0 #8a3f76; }
+  .mode-card.jisim .go-btn:active{ box-shadow: 0 2px 0 #8a3f76; }
+  .mode-card.campur .go-btn{ background: var(--grass-2); box-shadow: 0 5px 0 #3f7d43; }
+  .mode-card.campur .go-btn:active{ box-shadow: 0 2px 0 #3f7d43; }
+
+  /* ---------- GAME SCREEN SHARED ---------- */
+  .game-wrap{
+    width:100%; height:100%;
+    display:flex; flex-direction:column;
+    padding: 14px 18px;
+  }
+
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    gap: 10px;
+  }
+
+  .leaves{
+    display:flex; gap:5px;
+    background: rgba(255,255,255,0.6);
+    padding: 7px 12px;
+    border-radius: 999px;
+  }
+  .leaf{
+    width: 16px; height:16px;
+    background: #cfe8cf;
+    border-radius: 60% 0;
+    transform: rotate(45deg);
+  }
+  .leaf.filled{ background: var(--grass-2); }
+
+  .score-pill{
+    background: var(--white);
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-family:'Baloo 2';
+    font-weight:700;
+    font-size: 16px;
+    box-shadow: 0 4px 0 rgba(46,58,70,0.1);
+  }
+
+  .home-btn{
+    background: var(--white);
+    border-radius: 999px;
+    width: 38px; height:38px;
+    font-size: 18px;
+    box-shadow: 0 4px 0 rgba(46,58,70,0.1);
+  }
+
+  .question-banner{
+    text-align:center;
+    margin: 6px auto 4px;
+  }
+  .question-banner h2{
+    font-size: clamp(18px, 3.6vw, 26px);
+    background: var(--white);
+    display:inline-block;
+    padding: 8px 26px;
+    border-radius: 18px;
+    box-shadow: 0 6px 0 rgba(46,58,70,0.1);
+  }
+
+  .stage{
+    flex: 1;
+    display:flex; align-items:center; justify-content:center;
+    position: relative;
+  }
+
+  .feedback-banner{
+    position:absolute;
+    top: 6px; left:50%; transform: translateX(-50%);
+    background: var(--white);
+    padding: 8px 20px;
+    border-radius: 16px;
+    font-family:'Baloo 2';
+    font-weight:700;
+    font-size: 16px;
+    box-shadow: 0 6px 0 rgba(46,58,70,0.1);
+    display:flex; align-items:center; gap:8px;
+    opacity:0;
+    transition: opacity 0.25s ease;
+    z-index: 5;
+  }
+  .feedback-banner.show{ opacity:1; }
+  .feedback-banner.good{ color:#2f8f4e; }
+  .feedback-banner.retry{ color:#c8642a; }
+
+  .next-btn{
+    margin: 10px auto 4px;
+    display:block;
+    background: var(--sun);
+    color: var(--ink);
+    font-family:'Baloo 2';
+    font-weight:800;
+    font-size: 17px;
+    padding: 10px 30px;
+    border-radius: 999px;
+    box-shadow: 0 5px 0 var(--sun-2);
+    opacity:0;
+    pointer-events:none;
+    transition: opacity 0.2s ease;
+  }
+  .next-btn.show{ opacity:1; pointer-events:auto; }
+  .next-btn:active{ transform: translateY(3px); box-shadow: 0 2px 0 var(--sun-2); }
+
+  /* ---------- LENGTH GAME ---------- */
+  .length-scene{
+    display:flex;
+    gap: 60px;
+    align-items:flex-end;
+    justify-content:center;
+    width: 100%;
+  }
+  .length-scene.stack{
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 30px;
+    position: relative;
+  }
+  .length-scene.stack .critter-slot{ align-items: center; }
+  .critter-slot{
+    display:flex; flex-direction:column; align-items:center;
+    gap: 10px;
+  }
+  .critter-btn{
+    background: none;
+    padding: 10px;
+    border-radius: 20px;
+    transition: transform 0.12s ease;
+  }
+  .critter-btn:hover{ transform: scale(1.04); }
+  .critter-btn:active{ transform: scale(0.97); }
+  .critter-btn.locked{ pointer-events:none; }
+
+  /* -- pensel (pencil) -- */
+  .pencil-wrap{ display:flex; align-items:center; }
+  .pencil-eraser{
+    width: 16px; height: 22px; border-radius: 7px 3px 3px 7px;
+    background: #F48FB1; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.12);
+    flex-shrink:0;
+  }
+  .pencil-band{ width: 6px; height: 22px; background: #D9D4CB; flex-shrink:0; }
+  .pencil-body{
+    height: 20px;
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,0.12);
+    flex-shrink:0;
+  }
+  .pencil-cone{
+    width:0; height:0;
+    border-top: 10px solid transparent;
+    border-bottom: 10px solid transparent;
+    border-left: 14px solid #E8B978;
+    flex-shrink:0;
+  }
+  .pencil-tip{
+    width:0; height:0;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    border-left: 8px solid #4a3728;
+    margin-left: -1px;
+    flex-shrink:0;
+  }
+
+  /* -- pembaris (ruler) -- */
+  .ruler-body{
+    height: 28px;
+    background: linear-gradient(180deg,#FFF3D0,#FFDE85);
+    border: 2px solid #E8B93C;
+    border-radius: 5px;
+    position: relative;
+    display:flex; align-items:flex-end; justify-content:space-between;
+    padding: 0 5px 3px;
+  }
+  .ruler-body::before{
+    content:''; position:absolute; top: 4px; left: 4px; right: 4px; height: 2px;
+    background: #E8574F; opacity: 0.8;
+  }
+  .ruler-body .tick{ width: 2px; background: #B9860B; }
+  .ruler-body .tick.long{ height: 15px; }
+  .ruler-body .tick.short{ height: 8px; }
+
+  /* -- tali (rope) -- */
+  .rope-body{
+    height: 22px;
+    border-radius: 12px;
+    box-shadow: inset 0 -4px 0 rgba(0,0,0,0.18);
+    position: relative;
+  }
+  .rope-body::before, .rope-body::after{
+    content:''; position:absolute; top:50%; transform:translateY(-50%);
+    width: 13px; height: 13px; border-radius: 50%;
+    background: inherit;
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18);
+  }
+  .rope-body::before{ left: -6px; }
+  .rope-body::after{ right: -6px; }
+
+  .tree-slot{ display:flex; flex-direction: column; align-items:center; justify-content:flex-end; }
+  .tree{
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+  }
+  .canopy{
+    border-radius: 50%;
+    box-shadow: inset 0 -8px 0 rgba(0,0,0,0.1);
+  }
+  .trunk{
+    width: 16px; height: 22px;
+    background: #8a5a34;
+    border-radius: 3px;
+  }
+
+  .label-tag{
+    background: var(--white);
+    font-family:'Baloo 2';
+    font-weight:700;
+    font-size: 14px;
+    padding: 4px 14px;
+    border-radius: 999px;
+    box-shadow: 0 3px 0 rgba(46,58,70,0.1);
+  }
+
+  .ground-line{
+    position:absolute;
+    bottom: 30px; left: 8%; right:8%;
+    height: 4px;
+    background: rgba(46,58,70,0.15);
+    border-radius: 3px;
+  }
+
+  /* ---------- MASS GAME ---------- */
+  .seesaw-wrap{
+    position: relative;
+    width: 420px; max-width: 90vw;
+    height: 230px;
+  }
+  .fulcrum{
+    position:absolute;
+    bottom: 0; left:50%; transform: translateX(-50%);
+    width: 0; height:0;
+    border-left: 34px solid transparent;
+    border-right: 34px solid transparent;
+    border-bottom: 60px solid #8a5a34;
+    filter: drop-shadow(0 6px 0 rgba(0,0,0,0.08));
+  }
+  .post-cap{
+    position:absolute;
+    bottom: 58px; left:50%; transform: translateX(-50%);
+    width: 18px; height:18px; border-radius:50%;
+    background: #5c3a20;
+    z-index:3;
+  }
+  .plank{
+    position:absolute;
+    bottom: 62px; left:50%;
+    width: 320px; height: 22px;
+    margin-left: -160px;
+    background: linear-gradient(180deg, #E8A55C, #C77F3B);
+    border-radius: 12px;
+    transform-origin: 50% 50%;
+    transition: transform 0.7s cubic-bezier(.34,1.56,.64,1);
+    box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+  }
+  .platform{
+    position:absolute;
+    top: -46px;
+    width: 92px; height: 92px;
+    display:flex; align-items:center; justify-content:center;
+    flex-direction: column;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.55);
+  }
+  .platform.left{ left: -18px; }
+  .platform.right{ right: -18px; }
+  .platform .item-emoji{ font-size: 44px; line-height:1; }
+  .platform-hang{
+    position:absolute; top: 0; width:4px; height: 46px; background:#c77f3b;
+  }
+  .platform.left .platform-hang{ left: 44px; }
+  .platform.right .platform-hang{ right: 44px; }
+
+  .item-btn{
+    background:none; width:100%; height:100%;
+    display:flex; align-items:center; justify-content:center; flex-direction:column;
+    border-radius: 20px;
+  }
+  .item-btn:active{ transform: scale(0.95); }
+  .item-name{
+    font-family:'Baloo 2'; font-weight:700; font-size:12px; margin-top:2px;
+    background: white; padding:1px 8px; border-radius:8px;
+  }
+
+  /* ---------- MASCOT ---------- */
+  .mascot-pop{
+    position:absolute; z-index:6;
+    animation: pop-in 0.35s ease;
+  }
+  @keyframes pop-in{
+    from{ transform: scale(0.3) translateY(20px); opacity:0; }
+    to{ transform: scale(1) translateY(0); opacity:1; }
+  }
+
+  /* ---------- END SCREEN ---------- */
+  .end-wrap{
+    width:100%; height:100%;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    padding: 20px;
+  }
+  .end-card{
+    background: var(--cream);
+    border-radius: 28px;
+    padding: 30px 36px;
+    box-shadow: 0 10px 0 rgba(46,58,70,0.15);
+    max-width: 420px;
+  }
+  .stars-row{
+    display:flex; gap:10px; justify-content:center; margin: 14px 0 6px;
+  }
+  .stars-row span{
+    font-size: 46px;
+    filter: grayscale(1) opacity(0.35);
+    transform: scale(0.7);
+    transition: all 0.4s ease;
+  }
+  .stars-row span.lit{
+    filter: none; opacity:1; transform: scale(1);
+    animation: star-pop 0.5s ease;
+  }
+  @keyframes star-pop{
+    0%{ transform: scale(0) rotate(-30deg); }
+    60%{ transform: scale(1.3) rotate(10deg); }
+    100%{ transform: scale(1) rotate(0); }
+  }
+  .end-btns{
+    display:flex; gap: 12px; justify-content:center; margin-top: 18px; flex-wrap:wrap;
+  }
+  .end-btns button{
+    font-family:'Baloo 2'; font-weight:700; font-size:15px;
+    padding: 10px 20px; border-radius: 999px;
+    box-shadow: 0 5px 0 rgba(46,58,70,0.15);
+  }
+  .btn-again{ background: var(--sun); color: var(--ink); }
+  .btn-menu{ background: var(--white); color: var(--ink); }
+  .end-btns button:active{ transform: translateY(3px); box-shadow: 0 2px 0 rgba(46,58,70,0.15); }
+
+  .confetti{
+    position:absolute; top:-20px;
+    width: 10px; height: 16px;
+    animation: fall linear forwards;
+    z-index: 2;
+  }
+  @keyframes fall{
+    to{ transform: translateY(110vh) rotate(360deg); opacity:0.9; }
+  }
+
+  .sr-only{
+    position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0);
+  }
+
+  @media (max-width: 480px){
+    .cards-row{ gap:14px; }
+    .mode-card{ width: 42vw; padding: 14px 10px 16px; }
+    .length-scene{ gap: 30px; }
+    .seesaw-wrap{ height: 210px; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  const app = document.getElementById('app');
+
+  const state = {
+    mode: null,          // 'panjang' | 'jisim' | 'campur'
+    round: 0,
+    total: 8,
+    correct: 0,
+    starsEarned: 0,
+    current: null,
+    answered: false
+  };
+
+  function rand(min, max){ return Math.floor(Math.random() * (max - min + 1)) + min; }
+  function pick(arr){ return arr[rand(0, arr.length - 1)]; }
+  function shuffleTwo(a, b){ return Math.random() < 0.5 ? [a,b] : [b,a]; }
+
+  /* ---------------- SOUND ---------------- */
+  let actx;
+  function ac(){ if(!actx){ actx = new (window.AudioContext || window.webkitAudioContext)(); } return actx; }
+  function tone(freq, start, dur, type, vol){
+    const ctx = ac();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    g.gain.value = 0;
+    o.connect(g); g.connect(ctx.destination);
+    const t0 = ctx.currentTime + start;
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol || 0.18, t0 + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  function playGood(){ tone(523,0,0.18,'sine'); tone(659,0.12,0.18,'sine'); tone(784,0.24,0.3,'sine'); }
+  function playRetry(){ tone(330,0,0.16,'triangle',0.13); tone(262,0.13,0.22,'triangle',0.13); }
+  function playTap(){ tone(440,0,0.08,'square',0.07); }
+
+  /* ---------------- MASCOT (Chacha the gecko) ---------------- */
+  function mascotSVG(mood, size){
+    mood = mood || 'happy';
+    size = size || 100;
+    const mouth = mood === 'happy'
+      ? '<path d="M40 62 Q50 70 60 62" stroke="#2E3A46" stroke-width="3" fill="none" stroke-linecap="round"/>'
+      : mood === 'excited'
+      ? '<ellipse cx="50" cy="63" rx="9" ry="6" fill="#2E3A46"/>'
+      : '<path d="M42 66 Q50 60 58 66" stroke="#2E3A46" stroke-width="3" fill="none" stroke-linecap="round"/>';
+    return `
+    <svg viewBox="0 0 140 120" width="${size}" height="${size*120/140}" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20 95 Q0 90 4 70 Q8 55 25 60 Q22 78 35 88" fill="#6FBF73"/>
+      <ellipse cx="70" cy="80" rx="46" ry="30" fill="#7FCB80"/>
+      <circle cx="72" cy="82" r="7" fill="#B85C9E" opacity="0.55"/>
+      <circle cx="92" cy="90" r="5" fill="#B85C9E" opacity="0.55"/>
+      <circle cx="55" cy="95" r="4" fill="#B85C9E" opacity="0.45"/>
+      <ellipse cx="34" cy="52" rx="30" ry="26" fill="#7FCB80"/>
+      <circle cx="24" cy="42" r="13" fill="#FFFFFF"/>
+      <circle cx="26" cy="42" r="6.5" fill="#2E3A46"/>
+      <circle cx="28" cy="39" r="2" fill="#FFFFFF"/>
+      <circle cx="46" cy="45" r="10" fill="#FFFFFF"/>
+      <circle cx="48" cy="45" r="5" fill="#2E3A46"/>
+      <circle cx="49.5" cy="43" r="1.6" fill="#FFFFFF"/>
+      ${mouth}
+      <ellipse cx="30" cy="105" rx="9" ry="4" fill="#5AA85E"/>
+      <ellipse cx="58" cy="107" rx="9" ry="4" fill="#5AA85E"/>
+      <ellipse cx="90" cy="104" rx="9" ry="4" fill="#5AA85E"/>
+    </svg>`;
+  }
+
+  function confettiBurst(count){
+    const colors = ['#FF7B54','#FFC93C','#B85C9E','#6FBF73','#8ED1E4'];
+    for(let i=0;i<count;i++){
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = rand(2,96) + '%';
+      c.style.background = pick(colors);
+      c.style.animationDuration = (rand(16,26)/10) + 's';
+      c.style.borderRadius = Math.random() < 0.5 ? '50%' : '2px';
+      app.appendChild(c);
+      setTimeout(()=>c.remove(), 3000);
+    }
+  }
+
+  /* ---------------- HOME SCREEN ---------------- */
+  function renderHome(){
+    app.innerHTML = `
+      <div class="home-wrap">
+        <div class="cloud" style="width:90px;height:34px;top:8%;left:6%;"></div>
+        <div class="cloud" style="width:60px;height:24px;top:14%;right:10%;"></div>
+        <div class="title-badge">
+          <h1>Panjang <span class="amp">&amp;</span> Jisim</h1>
+          <p>Main sambil belajar bersama Chacha!</p>
+        </div>
+        <div class="mascot-home">${mascotSVG('happy', 120)}</div>
+        <div class="cards-row">
+          <div class="mode-card panjang">
+            <div class="icon-badge">📏</div>
+            <h3>Panjang</h3>
+            <p>Banding panjang &amp; tinggi</p>
+            <button class="go-btn" data-mode="panjang">Main!</button>
+          </div>
+          <div class="mode-card jisim">
+            <div class="icon-badge">⚖️</div>
+            <h3>Jisim</h3>
+            <p>Banding berat &amp; ringan</p>
+            <button class="go-btn" data-mode="jisim">Main!</button>
+          </div>
+          <div class="mode-card campur">
+            <div class="icon-badge">🎲</div>
+            <h3>Campur</h3>
+            <p>Kedua-duanya sekali!</p>
+            <button class="go-btn" data-mode="campur">Main!</button>
+          </div>
+        </div>
+      </div>
+    `;
+    app.querySelectorAll('.go-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        playTap();
+        startGame(btn.dataset.mode);
+      });
+    });
+  }
+
+  function startGame(mode){
+    state.mode = mode;
+    state.round = 0;
+    state.correct = 0;
+    nextRound();
+  }
+
+  function currentRoundType(){
+    if(state.mode === 'campur') return Math.random() < 0.5 ? 'panjang' : 'jisim';
+    return state.mode;
+  }
+
+  function nextRound(){
+    state.round++;
+    if(state.round > state.total){
+      renderEnd();
+      return;
+    }
+    state.answered = false;
+    const type = currentRoundType();
+    state.current = (type === 'panjang') ? makeLengthRound() : makeMassRound();
+    state.current.type = type;
+    if(type === 'panjang') renderLengthRound(); else renderMassRound();
+  }
+
+  function renderTopbar(){
+    let leaves = '';
+    for(let i=1;i<=state.total;i++){
+      leaves += `<div class="leaf ${i <= state.round-1 ? 'filled' : (i===state.round?'filled':'')}"></div>`;
+    }
+    return `
+      <div class="topbar">
+        <button class="home-btn" id="homeBtn" aria-label="Menu utama">🏠</button>
+        <div class="leaves">${leaves}</div>
+        <div class="score-pill">⭐ ${state.correct}</div>
+      </div>
+    `;
+  }
+
+  function bindTopbar(){
+    document.getElementById('homeBtn').addEventListener('click', ()=>{ playTap(); renderHome(); });
+  }
+
+  /* ---------------- LENGTH GAME ---------------- */
+  const canopyColors = ['#5AA85E','#6FBF73','#3F8F53'];
+  const pencilColors = ['#FFC93C','#FF7B54','#5AA6E0','#6FBF73','#B85C9E'];
+  const ropeColors = [
+    {c:'#C9975B', d:'#A9713A'},
+    {c:'#D9B26F', d:'#B8894A'},
+    {c:'#CBAF87', d:'#9C7C4E'},
+    {c:'#E0A96D', d:'#B87C3F'}
+  ];
+  const buildingColors = ['#F2C879','#8ED1E4','#F4A6A6','#B8D8BA','#D9C2E9'];
+  const shirtColors = ['#FF7B54','#5AA6E0','#FFC93C','#6FBF73','#B85C9E','#F48FB1'];
+  const skinTones = ['#F4C29B','#E8A86C','#C68642','#8D5524'];
+  const hairColors = ['#2E2E2E','#6B4226','#B8860B','#3B2314'];
+  const panjangObjects = ['pensel','pembaris','tali'];
+  const tinggiObjects = ['pokok','bangunan','budak'];
+
+  function makeLengthRound(){
+    const variant = Math.random() < 0.5 ? 'panjang' : 'tinggi';
+    const askMore = Math.random() < 0.5;
+    let a = rand(80, 260);
+    let b = rand(80, 260);
+    let tries = 0;
+    while(Math.abs(a-b) < 55 && tries < 20){ b = rand(80,260); tries++; }
+    const [sizeA, sizeB] = [a, b];
+
+    const itemA = { id:'A', size:sizeA };
+    const itemB = { id:'B', size:sizeB };
+
+    let objectType = null;
+    if(variant === 'panjang'){
+      objectType = pick(panjangObjects);
+      if(objectType === 'pensel'){
+        let colorA = pick(pencilColors);
+        let colorB = pick(pencilColors);
+        while(colorB === colorA) colorB = pick(pencilColors);
+        itemA.color = colorA; itemB.color = colorB;
+      } else if(objectType === 'tali'){
+        let ropeA = pick(ropeColors);
+        let ropeB = pick(ropeColors);
+        while(ropeB === ropeA) ropeB = pick(ropeColors);
+        itemA.color = ropeA.c; itemA.dark = ropeA.d;
+        itemB.color = ropeB.c; itemB.dark = ropeB.d;
+      }
+    } else {
+      objectType = pick(tinggiObjects);
+      if(objectType === 'bangunan'){
+        let wallA = pick(buildingColors);
+        let wallB = pick(buildingColors);
+        while(wallB === wallA) wallB = pick(buildingColors);
+        itemA.wall = wallA; itemB.wall = wallB;
+      } else if(objectType === 'budak'){
+        itemA.shirt = pick(shirtColors); itemB.shirt = pick(shirtColors);
+        while(itemB.shirt === itemA.shirt) itemB.shirt = pick(shirtColors);
+        itemA.skin = pick(skinTones); itemB.skin = pick(skinTones);
+        itemA.hair = pick(hairColors); itemB.hair = pick(hairColors);
+      }
+    }
+
+    const order = shuffleTwo(itemA, itemB);
+    const bigger = sizeA > sizeB ? 'A' : 'B';
+    const smaller = sizeA > sizeB ? 'B' : 'A';
+    const correctId = askMore ? bigger : smaller;
+
+    let question;
+    if(variant === 'panjang'){
+      const objectLabel = objectType === 'pensel' ? 'PENSEL' : objectType === 'pembaris' ? 'PEMBARIS' : 'TALI';
+      question = askMore
+        ? `Yang mana ${objectLabel} LEBIH PANJANG?`
+        : `Yang mana ${objectLabel} LEBIH PENDEK?`;
+    } else {
+      const objectLabel = objectType === 'pokok' ? 'POKOK' : objectType === 'bangunan' ? 'BANGUNAN' : 'BUDAK';
+      question = askMore
+        ? `Yang mana ${objectLabel} LEBIH TINGGI?`
+        : `Yang mana ${objectLabel} LEBIH RENDAH?`;
+    }
+
+    return { variant, objectType, question, items:[itemA, itemB], order, correctId };
+  }
+
+  function pencilHTML(item, locked){
+    return `
+      <div class="critter-slot">
+        <button class="critter-btn ${locked?'locked':''}" data-id="${item.id}" aria-label="Pilih pensel">
+          <div class="pencil-wrap">
+            <div class="pencil-eraser"></div>
+            <div class="pencil-band"></div>
+            <div class="pencil-body" style="width:${item.size}px; background:${item.color};"></div>
+            <div class="pencil-cone"></div>
+            <div class="pencil-tip"></div>
+          </div>
+        </button>
+      </div>
+    `;
+  }
+
+  function rulerHTML(item, locked){
+    const tickCount = Math.max(4, Math.round(item.size / 34));
+    let ticks = '';
+    for(let i=0;i<tickCount;i++){
+      ticks += `<div class="tick ${i % 2 === 0 ? 'long' : 'short'}"></div>`;
+    }
+    return `
+      <div class="critter-slot">
+        <button class="critter-btn ${locked?'locked':''}" data-id="${item.id}" aria-label="Pilih pembaris">
+          <div class="ruler-body" style="width:${item.size}px;">${ticks}</div>
+        </button>
+      </div>
+    `;
+  }
+
+  function ropeHTML(item, locked){
+    return `
+      <div class="critter-slot">
+        <button class="critter-btn ${locked?'locked':''}" data-id="${item.id}" aria-label="Pilih tali">
+          <div class="rope-body" style="width:${item.size}px; background: repeating-linear-gradient(45deg, ${item.color}, ${item.color} 6px, ${item.dark} 6px, ${item.dark} 12px);"></div>
+        </button>
+      </div>
+    `;
+  }
+
+  function treeHTML(item, locked){
+    const canopy = pick(canopyColors);
+    const canopySize = Math.max(40, item.size * 0.62);
+    return `
+      <div class="critter-slot">
+        <button class="critter-btn ${locked?'locked':''}" data-id="${item.id}" aria-label="Pilih pokok" style="height:${item.size}px;">
+          <div class="tree" style="height:${item.size}px;">
+            <div class="canopy" style="width:${canopySize}px;height:${canopySize}px;background:${canopy};"></div>
+            <div class="trunk" style="height:${Math.max(18, item.size*0.18)}px;"></div>
+          </div>
+        </button>
+      </div>
+    `;
+  }
+
+  function buildingHTML(item, locked){
+    const w = Math.round(item.size * (70/110));
+    let windows = '';
+    for(let row=0; row<4; row++){
+      for(let col=0; col<3; col++){
+        windows += `<rect x="${14 + col*18}" y="${22 + row*18}" width="12" height="12" rx="2" fill="#FFF6D8" stroke="rgba(0,0,0,0.12)"/>`;
+      }
+    }
+    return `
+      <div class="critter-slot">
+        <button class="critter-btn ${locked?'locked':''}" data-id="${item.id}" aria-label="Pilih bangunan">
+          <svg viewBox="0 0 70 110" width="${w}" height="${item.size}" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="4" width="64" height="9" rx="2" fill="#8a5a34"/>
+            <rect x="6" y="10" width="58" height="100" rx="3" fill="${item.wall}" stroke="rgba(0,0,0,0.12)"/>
+            ${windows}
+            <rect x="26" y="88" width="18" height="22" rx="2" fill="#5c3a20"/>
+            <circle cx="40" cy="99" r="1.6" fill="#FFD97A"/>
+          </svg>
+        </button>
+      </div>
+    `;
+  }
+
+  function personHTML(item, locked){
+    const w = Math.round(item.size * (60/110));
+    return `
+      <div class="critter-slot">
+        <button class="critter-btn ${locked?'locked':''}" data-id="${item.id}" aria-label="Pilih budak">
+          <svg viewBox="0 0 60 110" width="${w}" height="${item.size}" xmlns="http://www.w3.org/2000/svg">
+            <rect x="21" y="78" width="7" height="24" rx="3" fill="#3B5BA5"/>
+            <rect x="32" y="78" width="7" height="24" rx="3" fill="#3B5BA5"/>
+            <rect x="19" y="99" width="11" height="7" rx="3" fill="#2E3A46"/>
+            <rect x="30" y="99" width="11" height="7" rx="3" fill="#2E3A46"/>
+            <rect x="6" y="50" width="9" height="26" rx="4" fill="${item.skin}"/>
+            <rect x="45" y="50" width="9" height="26" rx="4" fill="${item.skin}"/>
+            <rect x="15" y="46" width="30" height="36" rx="10" fill="${item.shirt}"/>
+            <rect x="26" y="38" width="8" height="10" fill="${item.skin}"/>
+            <circle cx="30" cy="26" r="17" fill="${item.skin}"/>
+            <path d="M13,20 Q30,-4 47,20 L47,10 Q30,-8 13,10 Z" fill="${item.hair}"/>
+            <circle cx="24" cy="26" r="1.8" fill="#2E3A46"/>
+            <circle cx="36" cy="26" r="1.8" fill="#2E3A46"/>
+            <path d="M23,32 Q30,37 37,32" stroke="#2E3A46" stroke-width="2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    `;
+  }
+
+  function renderLengthRound(){
+    const r = state.current;
+    const isTinggi = r.variant === 'tinggi';
+    const renderFn = isTinggi
+      ? (r.objectType === 'pokok' ? treeHTML : r.objectType === 'bangunan' ? buildingHTML : personHTML)
+      : (r.objectType === 'pensel' ? pencilHTML : r.objectType === 'pembaris' ? rulerHTML : ropeHTML);
+    const itemsHTML = r.order.map(it => renderFn(it, false)).join('');
+    const sceneClass = isTinggi ? 'length-scene' : 'length-scene stack';
+
+    app.innerHTML = `
+      ${renderTopbar()}
+      <div class="question-banner"><h2>${r.question}</h2></div>
+      <div class="stage">
+        <div class="feedback-banner" id="fb"></div>
+        <div class="${sceneClass}" id="scene">${itemsHTML}</div>
+        ${isTinggi ? '<div class="ground-line"></div>' : ''}
+      </div>
+      <button class="next-btn" id="nextBtn">Seterusnya ▶</button>
+    `;
+    bindTopbar();
+
+    document.querySelectorAll('.critter-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=> handleLengthAnswer(btn.dataset.id));
+    });
+    document.getElementById('nextBtn').addEventListener('click', ()=>{ playTap(); nextRound(); });
+  }
+
+  function handleLengthAnswer(id){
+    if(state.answered) return;
+    state.answered = true;
+    const r = state.current;
+    const correct = id === r.correctId;
+    document.querySelectorAll('.critter-btn').forEach(b=>b.classList.add('locked'));
+    showFeedback(correct);
+  }
+
+  /* ---------------- MASS GAME ---------------- */
+  const massItems = [
+    {name:'Gajah', emoji:'🐘', w:9},
+    {name:'Singa', emoji:'🦁', w:6},
+    {name:'Anjing', emoji:'🐶', w:4},
+    {name:'Kucing', emoji:'🐱', w:3},
+    {name:'Tikus', emoji:'🐭', w:1},
+    {name:'Belon', emoji:'🎈', w:1},
+    {name:'Batu', emoji:'🪨', w:5},
+    {name:'Tembikai', emoji:'🍉', w:4},
+    {name:'Anggur', emoji:'🍇', w:2},
+    {name:'Beruang', emoji:'🧸', w:3},
+    {name:'Kereta', emoji:'🚗', w:4},
+    {name:'Beg', emoji:'🎒', w:3},
+    {name:'Bulu', emoji:'🪶', w:1},
+    {name:'Burung', emoji:'🐦', w:2},
+    {name:'Kura-kura', emoji:'🐢', w:3}
+  ];
+
+  function makeMassRound(){
+    let itemA, itemB, tries = 0;
+    do{
+      itemA = pick(massItems);
+      itemB = pick(massItems);
+      tries++;
+    } while((itemA.name === itemB.name || Math.abs(itemA.w - itemB.w) < 2) && tries < 40);
+
+    const askHeavier = Math.random() < 0.5;
+    const question = askHeavier ? 'Yang mana LEBIH BERAT?' : 'Yang mana LEBIH RINGAN?';
+    const [left, right] = shuffleTwo(itemA, itemB);
+    const heavier = itemA.w > itemB.w ? itemA : itemB;
+    const lighter = itemA.w > itemB.w ? itemB : itemA;
+    const correctName = askHeavier ? heavier.name : lighter.name;
+
+    return { question, left, right, correctName };
+  }
+
+  function renderMassRound(){
+    const r = state.current;
+    app.innerHTML = `
+      ${renderTopbar()}
+      <div class="question-banner"><h2>${r.question}</h2></div>
+      <div class="stage">
+        <div class="feedback-banner" id="fb"></div>
+        <div class="seesaw-wrap">
+          <div class="plank" id="plank">
+            <div class="platform left">
+              <div class="platform-hang"></div>
+              <button class="item-btn" data-name="${r.left.name}" aria-label="${r.left.name}">
+                <span class="item-emoji">${r.left.emoji}</span>
+                <span class="item-name">${r.left.name}</span>
+              </button>
+            </div>
+            <div class="platform right">
+              <div class="platform-hang"></div>
+              <button class="item-btn" data-name="${r.right.name}" aria-label="${r.right.name}">
+                <span class="item-emoji">${r.right.emoji}</span>
+                <span class="item-name">${r.right.name}</span>
+              </button>
+            </div>
+          </div>
+          <div class="post-cap"></div>
+          <div class="fulcrum"></div>
+        </div>
+      </div>
+      <button class="next-btn" id="nextBtn">Seterusnya ▶</button>
+    `;
+    bindTopbar();
+    document.querySelectorAll('.item-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=> handleMassAnswer(btn.dataset.name));
+    });
+    document.getElementById('nextBtn').addEventListener('click', ()=>{ playTap(); nextRound(); });
+  }
+
+  function handleMassAnswer(name){
+    if(state.answered) return;
+    state.answered = true;
+    const r = state.current;
+    document.querySelectorAll('.item-btn').forEach(b=>b.style.pointerEvents='none');
+
+    const plank = document.getElementById('plank');
+    const leftHeavier = r.left.w > r.right.w;
+    const angle = leftHeavier ? -9 : 9;
+    plank.style.transform = `rotate(${angle}deg)`;
+
+    setTimeout(()=>{
+      const correct = name === r.correctName;
+      showFeedback(correct);
+    }, 550);
+  }
+
+  /* ---------------- FEEDBACK ---------------- */
+  function showFeedback(correct){
+    const fb = document.getElementById('fb');
+    if(correct){
+      state.correct++;
+      playGood();
+      fb.className = 'feedback-banner good show';
+      fb.innerHTML = `${mascotSVG('excited', 34)} Hebat! Betul!`;
+      confettiBurst(16);
+    } else {
+      playRetry();
+      fb.className = 'feedback-banner retry show';
+      fb.innerHTML = `${mascotSVG('soft', 34)} Hampir! Cuba lagi nanti.`;
+    }
+    document.getElementById('nextBtn').classList.add('show');
+    updateTopbarScore();
+  }
+
+  function updateTopbarScore(){
+    const pill = document.querySelector('.score-pill');
+    if(pill) pill.textContent = `⭐ ${state.correct}`;
+    const leaves = document.querySelectorAll('.leaf');
+    if(leaves[state.round-1]) leaves[state.round-1].classList.add('filled');
+  }
+
+  /* ---------------- END SCREEN ---------------- */
+  function renderEnd(){
+    const pct = state.correct / state.total;
+    const starCount = pct >= 0.85 ? 3 : pct >= 0.5 ? 2 : 1;
+    const modeLabel = state.mode === 'panjang' ? 'Panjang' : state.mode === 'jisim' ? 'Jisim' : 'Campur';
+
+    app.innerHTML = `
+      <div class="end-wrap">
+        <div class="end-card">
+          ${mascotSVG('excited', 110)}
+          <h2 style="font-size:26px;color:var(--coral);margin-top:8px;">Syabas!</h2>
+          <p style="font-weight:800;margin:2px 0 0;">Permainan ${modeLabel} selesai</p>
+          <p style="font-weight:700;color:#5a6570;margin:2px 0 0;">Betul: ${state.correct} / ${state.total}</p>
+          <div class="stars-row" id="starsRow">
+            <span>⭐</span><span>⭐</span><span>⭐</span>
+          </div>
+          <div class="end-btns">
+            <button class="btn-again" id="againBtn">🔁 Main Lagi</button>
+            <button class="btn-menu" id="menuBtn">🏠 Menu Utama</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const starEls = document.querySelectorAll('#starsRow span');
+    starEls.forEach((s,i)=>{
+      setTimeout(()=>{
+        if(i < starCount){ s.classList.add('lit'); playGood(); }
+      }, 300 + i*350);
+    });
+    confettiBurst(24);
+
+    document.getElementById('againBtn').addEventListener('click', ()=>{ playTap(); startGame(state.mode); });
+    document.getElementById('menuBtn').addEventListener('click', ()=>{ playTap(); renderHome(); });
+  }
+
+  renderHome();
+})();
+</script>
+</body>
+</html>
